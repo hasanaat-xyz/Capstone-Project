@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { useNavigate, useLocation } from "react-router-dom";
-import axios from "axios";
+import { saveQuizResult } from "../lib/api";
 import levelUpData4 from "../data/levelUpData4"; // Level 4 questions
 
 export default function LevelUpQuiz4() {
@@ -36,7 +36,9 @@ export default function LevelUpQuiz4() {
     }
   };
 
-  const handleNextLevel = () => {
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const handleNextLevel = async () => {
     const level4Data = {
       level: 4,
       score: userAnswers.reduce(
@@ -53,22 +55,12 @@ export default function LevelUpQuiz4() {
     };
 
     // Navigate to Level 5 with all previous results
-    navigate("/level5", {
-      state: [currentUser, level1Results, level2Results, level3Results, level4Data],
-    });
-
-    // Send results to server in background
-    axios.post("http://localhost:5000/api/quiz/result", {
-      userId: currentUser._id,
-      level: 4,
-      userAnswers,
-      timePerQuestion: questionTimes,
-      quizQuestions: levelUpData4.map((q) => ({
-        question: q.question,
-        options: q.options,
-        correctIndex: q.answer,
-      })),
-    }).catch(err => console.error("Error saving Level 4 result:", err));
+    setSaving(true); setSaveError("");
+    try {
+      await saveQuizResult(currentUser._id, 4, userAnswers, questionTimes, levelUpData4);
+      navigate("/level5", { state: [currentUser, level1Results, level2Results, level3Results, level4Data] });
+    } catch (error) { setSaveError(error.response?.data?.msg || "Could not save this level. Check that the server and MongoDB are running."); }
+    finally { setSaving(false); }
   };
 
   return (
@@ -119,11 +111,12 @@ export default function LevelUpQuiz4() {
             </span>{" "}
             / {levelUpData4.length}
           </p>
-          <button
+          {saveError && <p className="mb-3 text-red-600">{saveError}</p>}
+          <button disabled={saving}
             onClick={handleNextLevel}
             className="bg-pink-300 hover:bg-pink-400 text-white font-semibold px-6 py-3 rounded-full shadow-md transition-all duration-300"
           >
-           Blast Off to to explore your social skills 🚀 →
+           {saving ? "Saving your progress…" : "Blast Off to explore your social skills 🚀 →"}
           </button>
         </motion.div>
       )}

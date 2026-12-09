@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { useNavigate, useLocation } from "react-router-dom";
-import axios from "axios";
+import { saveQuizResult } from "../lib/api";
 import levelUpData2 from "../data/levelUpData"; // ✅ Correct data file
 
 export default function LevelUpQuiz2() {
@@ -36,7 +36,9 @@ export default function LevelUpQuiz2() {
     }
   };
 
-  const handleNextLevel = () => {
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const handleNextLevel = async () => {
     const level2Results = {
       level: 2,
       score: userAnswers.reduce(
@@ -53,22 +55,12 @@ export default function LevelUpQuiz2() {
     };
 
     // ✅ Navigate to Level 3
-    navigate("/level3", {
-      state: { currentUser, level1Results, level2Results },
-    });
-
-    // Send results to server
-    axios.post("http://localhost:5000/api/quiz/result", {
-      userId: currentUser._id,
-      level: 2,
-      userAnswers,
-      timePerQuestion: questionTimes,
-      quizQuestions: levelUpData2.map((q) => ({
-        question: q.question,
-        options: q.options,
-        correctIndex: q.answer,
-      })),
-    }).catch(err => console.error("Error saving Level 2 result:", err));
+    setSaving(true); setSaveError("");
+    try {
+      await saveQuizResult(currentUser._id, 2, userAnswers, questionTimes, levelUpData2);
+      navigate("/level3", { state: { currentUser, level1Results, level2Results } });
+    } catch (error) { setSaveError(error.response?.data?.msg || "Could not save this level. Check that the server and MongoDB are running."); }
+    finally { setSaving(false); }
   };
 
   return (
@@ -125,11 +117,12 @@ export default function LevelUpQuiz2() {
             </span>{" "}
             / {levelUpData2.length}
           </p>
-          <button
+          {saveError && <p className="mb-3 text-red-600">{saveError}</p>}
+          <button disabled={saving}
   onClick={handleNextLevel}
   className="bg-green-200 hover:bg-green-300 text-green-900 font-semibold px-6 py-3 rounded-full shadow-md transition-all duration-300"
 >
-  Dive into empathy and relationships →
+  {saving ? "Saving your progress…" : "Dive into empathy and relationships →"}
 </button>
 
         </motion.div>

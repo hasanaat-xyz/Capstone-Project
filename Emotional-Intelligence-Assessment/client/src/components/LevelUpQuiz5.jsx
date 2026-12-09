@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { useNavigate, useLocation } from "react-router-dom";
-import axios from "axios";
+import { saveQuizResult } from "../lib/api";
 import levelUpData5 from "../data/levelUpData5"; // Level 5 questions
 
 export default function LevelUpQuiz5() {
@@ -43,7 +43,9 @@ export default function LevelUpQuiz5() {
     }
   };
 
-  const handleShowReport = () => {
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const handleShowReport = async () => {
     const level5Data = {
       level: 5,
       score: userAnswers.reduce(
@@ -59,23 +61,12 @@ export default function LevelUpQuiz5() {
       })),
     };
 
-    // Navigate to EQ report with all levels
-    navigate("/eq-report", {
-      state: [level1Results, level2Results, level3Results, level4Results, level5Data],
-    });
-
-    // Send Level 5 results to server
-    axios.post("http://localhost:5000/api/quiz/result", {
-      userId: currentUser._id,
-      level: 5,
-      userAnswers,
-      timePerQuestion: questionTimes,
-      quizQuestions: levelUpData5.map((q) => ({
-        question: q.question,
-        options: q.options,
-        correctIndex: q.answer,
-      })),
-    }).catch(err => console.error("Error saving Level 5 result:", err));
+    setSaving(true); setSaveError("");
+    try {
+      await saveQuizResult(currentUser._id, 5, userAnswers, questionTimes, levelUpData5);
+      navigate("/eq-report", { state: { userId: currentUser._id, levels: [level1Results, level2Results, level3Results, level4Results, level5Data] } });
+    } catch (error) { setSaveError(error.response?.data?.msg || "Could not save this level. Check that the server and MongoDB are running."); }
+    finally { setSaving(false); }
   };
 
   return (
@@ -126,11 +117,12 @@ export default function LevelUpQuiz5() {
             </span>{" "}
             / {levelUpData5.length}
           </p>
-          <button
+          {saveError && <p className="mb-3 text-red-600">{saveError}</p>}
+          <button disabled={saving}
             onClick={handleShowReport}
             className="bg-pink-300 hover:bg-pink-400 text-white font-semibold px-6 py-3 rounded-full shadow-md transition-all duration-300"
           >
-           Reveal Your Inner EQ 📝 →
+           {saving ? "Saving your progress…" : "Reveal Your Inner EQ 📝 →"}
           </button>
         </motion.div>
       )}

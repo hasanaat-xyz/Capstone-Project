@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { useNavigate, useLocation } from "react-router-dom";
-import axios from "axios";
+import { saveQuizResult } from "../lib/api";
 import levelUpData3 from "../data/levelUpData3"; // ✅ Level 3 questions
 
 export default function LevelUpQuiz3() {
@@ -36,7 +36,9 @@ export default function LevelUpQuiz3() {
     }
   };
 
-  const handleShowReport = () => {
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const handleShowReport = async () => {
     const level3Data = {
       level: 3,
       score: userAnswers.reduce(
@@ -53,22 +55,12 @@ export default function LevelUpQuiz3() {
     };
 
     // Navigate immediately to next screen (Level 4 or report)
-    navigate("/level4", {
-      state: { currentUser, level1Results, level2Results, level3Results: level3Data },
-    });
-
-    // Save results to backend
-    axios.post("http://localhost:5000/api/quiz/result", {
-      userId: currentUser._id,
-      level: 3,
-      userAnswers,
-      timePerQuestion: questionTimes,
-      quizQuestions: levelUpData3.map((q) => ({
-        question: q.question,
-        options: q.options,
-        correctIndex: q.answer,
-      })),
-    }).catch(err => console.error("Error saving Level 3 result:", err));
+    setSaving(true); setSaveError("");
+    try {
+      await saveQuizResult(currentUser._id, 3, userAnswers, questionTimes, levelUpData3);
+      navigate("/level4", { state: { currentUser, level1Results, level2Results, level3Results: level3Data } });
+    } catch (error) { setSaveError(error.response?.data?.msg || "Could not save this level. Check that the server and MongoDB are running."); }
+    finally { setSaving(false); }
   };
 
   return (
@@ -119,11 +111,12 @@ export default function LevelUpQuiz3() {
             </span>{" "}
             / {levelUpData3.length}
           </p>
-          <button
+          {saveError && <p className="mb-3 text-red-600">{saveError}</p>}
+          <button disabled={saving}
             onClick={handleShowReport}
             className="bg-pink-300 hover:bg-pink-400 text-white font-semibold px-6 py-3 rounded-full shadow-md transition-all duration-300"
           >
-           It's time to explore Motivation
+           {saving ? "Saving your progress…" : "It's time to explore Motivation"}
           </button>
         </motion.div>
       )}
