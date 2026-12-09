@@ -27,13 +27,23 @@ app.use("/api/auth", authRoutes);
 app.use("/api/quiz", quizRoutes);
 app.use("/api/ai", aiReportRoutes);
 
-// 5. MongoDB Connection
-mongoose.connect(process.env.MONGO_URI || "mongodb://127.0.0.1:27017/nuvio")
-  .then(() => console.log("✅ MongoDB Connected"))
-  .catch((err) => console.error("❌ MongoDB Error:", err));
 // 6. Default Route (Health Check)
 app.get("/", (req, res) => res.send("Server is running!"));
 
-// 7. Start Server
+// Start only after MongoDB is ready so API requests never silently run without persistence.
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`🚀 Server running on http://localhost:${PORT}`));
+const start = async () => {
+  try {
+    await mongoose.connect(process.env.MONGO_URI || "mongodb://127.0.0.1:27017/nuvio", {
+      serverSelectionTimeoutMS: 5000,
+    });
+    console.log("✅ MongoDB Connected");
+    app.listen(PORT, () => console.log(`🚀 Server running on http://localhost:${PORT}`));
+  } catch (error) {
+    console.error("❌ MongoDB connection failed. Check that MongoDB is running and MONGO_URI is correct.");
+    console.error(error.message);
+    process.exit(1);
+  }
+};
+
+start();

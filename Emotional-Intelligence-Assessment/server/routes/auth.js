@@ -2,13 +2,12 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import QuizResult from "../models/QuizResult.js";
+import bcrypt from "bcrypt";
 
 const router = express.Router();
 
 // 🧠 Register user
 router.post("/register", async (req, res) => {
-  console.log("📩 Registering User:", req.body.email);
-
   try {
     const { name, email, password } = req.body;
 
@@ -28,7 +27,7 @@ router.post("/register", async (req, res) => {
     user = new User({ 
       name, 
       email, 
-      password // Storing as plain text per your request for local dev
+      password: await bcrypt.hash(password, 10)
     });
 
     await user.save();
@@ -55,14 +54,24 @@ router.post("/login", async (req, res) => {
       return res.status(400).json({ msg: "Please enter all fields" });
     }
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
     if (!user) {
       return res.status(400).json({ msg: "User not found" });
     }
 
-    // Compare plain text passwords
-    if (user.password !== password) {
+    const hasBcryptHash = /^\$2[aby]\$/.test(user.password);
+    const passwordMatches = hasBcryptHash
+      ? await bcrypt.compare(password, user.password)
+      : user.password === password;
+
+    if (!passwordMatches) {
       return res.status(400).json({ msg: "Invalid credentials" });
+    }
+
+    // Upgrade accounts created by the earlier plain-text version on successful login.
+    if (!hasBcryptHash) {
+      user.password = await bcrypt.hash(password, 10);
+      await user.save();
     }
 
     // Generate JWT
