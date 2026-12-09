@@ -34,7 +34,15 @@ export default function EQReport() {
           setResults(response.data.levelDetails);
         }
       } catch (requestError) {
-        if (!cancelled) setError(requestError.response?.data?.error || "Unable to generate your report. Please try again.");
+        if (!cancelled) {
+          const apiMessage = requestError.response?.data?.error || requestError.response?.data?.msg;
+          setError(
+            apiMessage ||
+              (requestError.request
+                ? "Could not reach the API. Check the Vercel API URL and try again."
+                : "Unable to generate your report. Please try again.")
+          );
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
