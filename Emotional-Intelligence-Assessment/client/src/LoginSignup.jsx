@@ -51,8 +51,13 @@ export default function LoginSignup() {
 
       setSubmitted(true);
     } catch (err) {
-      console.error("Local Server Error:", err);
-      setError(err.response?.data?.msg || "Could not connect to the local server.");
+      console.error("Authentication request failed:", err);
+      setError(
+        err.response?.data?.msg ||
+          (err.request
+            ? "Could not reach the API. Check that Vercel's VITE_API_URL points to your Render server and redeploy the frontend."
+            : "Could not send the request. Please try again.")
+      );
     } finally {
       setLoading(false);
     }
@@ -131,7 +136,7 @@ export default function LoginSignup() {
               disabled={loading}
               className="bg-purple-600 text-white py-3 rounded-lg font-semibold shadow-md hover:bg-purple-700 hover:shadow-lg transition-all duration-200"
             >
-              {loading ? "Connecting to Local DB..." : "Register & Save →"}
+              {loading ? "Connecting to server..." : "Register & Save →"}
             </button>
           </form>
         </motion.div>
